@@ -96,37 +96,43 @@ Content-Type: application/json
 GET /collections
 ```
 
-## 🌐 Deployment to Render
+## 🌐 Deployment to Fly.io
 
-### 1. Push to GitHub
+### 1. Install Fly CLI
 
 ```bash
-git add .
-git commit -m "Initial commit"
-git push origin main
+curl -L https://fly.io/install.sh | sh
 ```
 
-### 2. Create New Web Service on Render
+### 2. Login to Fly
 
-1. Go to https://render.com
-2. Click "New +" → "Web Service"
-3. Connect your GitHub repository
-4. Configure:
-   - **Name**: hackathon-api
-   - **Environment**: Python 3
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
+```bash
+flyctl auth login
+```
 
-### 3. Add Environment Variables
+### 3. Launch Your App
 
-In Render dashboard, add:
-- `QDRANT_URL`
-- `QDRANT_API_KEY`
-- `GEMINI_API_KEY`
+```bash
+flyctl launch
+```
 
-### 4. Deploy
+Follow the prompts (say No to databases).
 
-Click "Create Web Service" and wait for deployment.
+### 4. Set Secrets
+
+```bash
+flyctl secrets set QDRANT_URL="your_qdrant_url"
+flyctl secrets set QDRANT_API_KEY="your_qdrant_key"
+flyctl secrets set GEMINI_API_KEY="your_gemini_key"
+```
+
+### 5. Deploy
+
+```bash
+flyctl deploy
+```
+
+Your API will be live at: `https://hackathon-api.fly.dev`
 
 ## 🏗️ Architecture
 

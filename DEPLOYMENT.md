@@ -1,4 +1,4 @@
-# 🚀 Deployment Guide - Render
+# 🚀 Deployment Guide - Fly.io
 
 ## ✅ Repository Setup Complete
 
@@ -9,79 +9,84 @@ Your API is now in a separate repository:
 
 ---
 
-## 📋 Deploy to Render (Step-by-Step)
+## 📋 Deploy to Fly.io (Step-by-Step)
 
-### Step 1: Sign Up / Log In to Render
+### Step 1: Install Fly CLI
 
-1. Go to https://render.com
-2. Sign up or log in with GitHub
-3. Authorize Render to access your repositories
+**On Linux/Mac:**
+```bash
+curl -L https://fly.io/install.sh | sh
+```
 
-### Step 2: Create New Web Service
+**On Windows (PowerShell):**
+```powershell
+powershell -Command "iwr https://fly.io/install.ps1 -useb | iex"
+```
 
-1. Click **"New +"** button (top right)
-2. Select **"Web Service"**
-3. Click **"Connect a repository"**
-4. Find and select **"hackathon-api"**
-5. Click **"Connect"**
+### Step 2: Sign Up / Log In
 
-### Step 3: Configure Service
+```bash
+flyctl auth login
+```
 
-Fill in the following settings:
+This will open a browser window to authenticate.
 
-#### Basic Settings
-- **Name**: `hackathon-api` (or your preferred name)
-- **Region**: Choose closest to you (e.g., Oregon, Frankfurt)
-- **Branch**: `main`
-- **Root Directory**: Leave empty
-- **Environment**: `Python 3`
-- **Build Command**: `pip install -r requirements.txt`
-- **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
+### Step 3: Launch Your App
 
-#### Instance Type
-- **Plan**: `Free` (or upgrade if needed)
+```bash
+cd /home/wasi/Desktop/PIAIC-Hackathon/chatbot-api
+flyctl launch
+```
 
-### Step 4: Add Environment Variables
+When prompted:
+- **App Name**: Press Enter to use `hackathon-api` (or choose your own)
+- **Organization**: Select your organization
+- **Region**: Choose closest to you (e.g., `iad` for US East)
+- **Would you like to set up a Postgresql database?**: **No**
+- **Would you like to set up an Upstash Redis database?**: **No**
+- **Would you like to deploy now?**: **No** (we need to set secrets first)
 
-Click **"Advanced"** → **"Add Environment Variable"**
+### Step 4: Set Environment Variables (Secrets)
 
-Add these three variables:
+```bash
+# Set Qdrant URL
+flyctl secrets set QDRANT_URL="https://5a552254-4803-497a-878d-712f2a402cf4.eu-central-1-0.aws.cloud.qdrant.io"
 
-1. **QDRANT_URL**
-   ```
-   Value: https://5a552254-4803-497a-878d-712f2a402cf4.eu-central-1-0.aws.cloud.qdrant.io
-   ```
+# Set Qdrant API Key
+flyctl secrets set QDRANT_API_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhY2Nlc3MiOiJtIiwiZXhwIjoxNzY1OTA2MTE1fQ.r-Jj2l1fUt4LKXS93rkI0N0Kc1_ytoG7SleGZIANtOM"
 
-2. **QDRANT_API_KEY**
-   ```
-   Value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhY2Nlc3MiOiJtIiwiZXhwIjoxNzY1OTA2MTE1fQ.r-Jj2l1fUt4LKXS93rkI0N0Kc1_ytoG7SleGZIANtOM
-   ```
-
-3. **GEMINI_API_KEY**
-   ```
-   Value: [Your Gemini API Key]
-   ```
+# Set Gemini API Key
+flyctl secrets set GEMINI_API_KEY="your_gemini_api_key_here"
+```
 
 ### Step 5: Deploy
 
-1. Click **"Create Web Service"**
-2. Wait for deployment (5-10 minutes)
-3. Watch the logs for any errors
+```bash
+flyctl deploy
+```
+
+Wait for deployment (3-5 minutes). Fly will:
+- Build Docker image
+- Push to registry
+- Deploy to your region
+- Start the app
 
 ---
 
 ## 🔍 Verify Deployment
 
-Once deployed, Render will give you a URL like:
+Once deployed, Fly will give you a URL like:
 ```
-https://hackathon-api.onrender.com
+https://hackathon-api.fly.dev
 ```
 
 ### Test the API
 
 #### 1. Health Check
 ```bash
-curl https://hackathon-api.onrender.com/health
+flyctl open /health
+# Or manually:
+curl https://hackathon-api.fly.dev/health
 ```
 
 Expected response:
@@ -97,13 +102,16 @@ Expected response:
 
 #### 2. Test Query
 ```bash
-curl -X POST https://hackathon-api.onrender.com/query \
+curl -X POST https://hackathon-api.fly.dev/query \
   -H "Content-Type: application/json" \
   -d '{"question": "What is Docusaurus?"}'
 ```
 
 #### 3. Interactive Docs
-Visit: `https://hackathon-api.onrender.com/docs`
+```bash
+flyctl open /docs
+# Or visit: https://hackathon-api.fly.dev/docs
+```
 
 ---
 
@@ -111,23 +119,25 @@ Visit: `https://hackathon-api.onrender.com/docs`
 
 ### Free Tier Limitations
 
-Render's free tier:
-- ✅ 750 hours/month (enough for 24/7)
-- ⚠️ Spins down after 15 minutes of inactivity
-- ⚠️ First request after spin-down takes ~30 seconds
+Fly.io free tier:
+- ✅ 3 shared-cpu-1x 256MB VMs
+- ✅ 160GB outbound data transfer
+- ✅ Auto-stop/start machines (saves resources)
 - ✅ Automatic HTTPS
-- ✅ Custom domain support
+- ✅ Global deployment
+- ⚠️ Machines stop after inactivity
+- ⚠️ First request after stop takes ~5-10 seconds
 
-### Keep Alive (Optional)
+### Keep Running
 
-To prevent spin-down, you can:
+Your app will auto-start on requests. To keep it always running:
 
-1. **Use a ping service** (e.g., UptimeRobot, Cron-job.org)
-   - Ping your `/health` endpoint every 10 minutes
+```bash
+# Disable auto-stop (uses more resources)
+flyctl scale count 1 --max-per-region 1
+```
 
-2. **Upgrade to paid plan** ($7/month)
-   - No spin-down
-   - Faster performance
+Or upgrade to paid plan for better performance.
 
 ---
 
@@ -135,76 +145,114 @@ To prevent spin-down, you can:
 
 ### Deployment Failed
 
-**Check logs in Render dashboard:**
-1. Go to your service
-2. Click "Logs" tab
-3. Look for error messages
+**Check logs:**
+```bash
+flyctl logs
+```
 
 **Common issues:**
 - Missing environment variables
-- Wrong Python version
-- Dependency conflicts
+- Docker build errors
+- Port configuration issues
 
 ### API Returns 500 Error
 
-**Check:**
-1. Environment variables are set correctly
-2. Qdrant connection is working
-3. Gemini API key is valid
-
-**View logs:**
+**Check logs:**
 ```bash
-# In Render dashboard → Logs
+flyctl logs --app hackathon-api
+```
+
+**Verify secrets:**
+```bash
+flyctl secrets list
+```
+
+**SSH into machine:**
+```bash
+flyctl ssh console
 ```
 
 ### Slow First Request
 
 **Normal behavior:**
-- Free tier spins down after 15 minutes
-- First request wakes it up (~30 seconds)
+- Machines auto-stop after inactivity
+- First request wakes machine (~5-10 seconds)
 - Subsequent requests are fast
 
 **Solutions:**
-1. Use a ping service
-2. Upgrade to paid plan
-3. Accept the delay
+```bash
+# Keep 1 machine always running
+flyctl scale count 1 --max-per-region 1
+
+# Or check machine status
+flyctl status
+```
 
 ---
 
 ## 🔄 Update Deployment
 
-### Method 1: Git Push (Automatic)
+### Deploy Updates
 
 ```bash
 # Make changes to your code
 git add .
 git commit -m "Update: description of changes"
 git push origin main
+
+# Deploy to Fly
+flyctl deploy
 ```
 
-Render will automatically redeploy!
+### Quick Commands
 
-### Method 2: Manual Deploy
+```bash
+# View logs
+flyctl logs
 
-1. Go to Render dashboard
-2. Click your service
-3. Click "Manual Deploy" → "Deploy latest commit"
+# Check status
+flyctl status
+
+# Open app in browser
+flyctl open
+
+# SSH into machine
+flyctl ssh console
+
+# Restart app
+flyctl apps restart hackathon-api
+```
 
 ---
 
 ## 📊 Monitor Your API
 
-### Render Dashboard
+### Fly Dashboard
 
-- **Metrics**: CPU, Memory, Response times
-- **Logs**: Real-time application logs
-- **Events**: Deployment history
+Visit: https://fly.io/dashboard
+
+- **Metrics**: CPU, Memory, Network
+- **Logs**: Real-time logs via CLI
+- **Monitoring**: Built-in monitoring
 
 ### Health Endpoint
 
 Monitor with:
 ```bash
-curl https://your-api.onrender.com/health
+curl https://hackathon-api.fly.dev/health
+```
+
+### CLI Monitoring
+
+```bash
+# View metrics
+flyctl metrics
+
+# Monitor logs
+flyctl logs --app hackathon-api
+
+# Check machine status
+flyctl status
 ```
 
 ---
@@ -214,7 +262,7 @@ curl https://your-api.onrender.com/health
 Once deployed, update your Docusaurus chatbot component:
 
 ```typescript
-const API_URL = "https://hackathon-api.onrender.com";
+const API_URL = "https://hackathon-api.fly.dev";
 
 async function queryAPI(question: string) {
   const response = await fetch(`${API_URL}/query`, {
@@ -234,10 +282,11 @@ async function queryAPI(question: string) {
 ## ✅ Deployment Checklist
 
 - [ ] Repository pushed to GitHub
-- [ ] Render account created
-- [ ] Web service created
-- [ ] Environment variables added
-- [ ] Deployment successful
+- [ ] Fly CLI installed
+- [ ] Fly account created (`flyctl auth login`)
+- [ ] App launched (`flyctl launch`)
+- [ ] Secrets set (`flyctl secrets set`)
+- [ ] Deployment successful (`flyctl deploy`)
 - [ ] Health check returns 200
 - [ ] Query endpoint works
 - [ ] API docs accessible
@@ -250,22 +299,54 @@ async function queryAPI(question: string) {
 | Item | Value |
 |------|-------|
 | **GitHub Repo** | https://github.com/wacif/hackathon-api |
-| **Render Dashboard** | https://dashboard.render.com |
-| **API Docs** | `https://your-api.onrender.com/docs` |
-| **Health Check** | `https://your-api.onrender.com/health` |
+| **Fly Dashboard** | https://fly.io/dashboard |
+| **API Docs** | `https://hackathon-api.fly.dev/docs` |
+| **Health Check** | `https://hackathon-api.fly.dev/health` |
+| **Deploy Command** | `flyctl deploy` |
+| **Logs** | `flyctl logs` |
 
 ---
 
 ## 🎉 Next Steps
 
-1. ✅ Deploy to Render
-2. ✅ Test all endpoints
-3. ✅ Save API URL
-4. ⏳ Build chatbot UI in Docusaurus
-5. ⏳ Connect frontend to API
-6. ⏳ Test end-to-end flow
+1. ✅ Install Fly CLI
+2. ✅ Deploy to Fly.io
+3. ✅ Test all endpoints
+4. ✅ Save API URL
+5. ⏳ Build chatbot UI in Docusaurus
+6. ⏳ Connect frontend to API
+7. ⏳ Test end-to-end flow
 
 ---
 
-**Your API is ready to deploy! 🚀**
+## 🚀 Quick Start Commands
+
+```bash
+# Install Fly CLI
+curl -L https://fly.io/install.sh | sh
+
+# Login
+flyctl auth login
+
+# Navigate to project
+cd /home/wasi/Desktop/PIAIC-Hackathon/chatbot-api
+
+# Launch (first time)
+flyctl launch
+
+# Set secrets
+flyctl secrets set QDRANT_URL="your_url"
+flyctl secrets set QDRANT_API_KEY="your_key"
+flyctl secrets set GEMINI_API_KEY="your_key"
+
+# Deploy
+flyctl deploy
+
+# Open in browser
+flyctl open
+```
+
+---
+
+**Your API is ready to deploy to Fly.io! 🚀**
 
